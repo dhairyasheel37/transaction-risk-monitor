@@ -2,6 +2,7 @@
 
 T1: Single-transaction risk scoring using named business-rule constants.
 T2: Load CSV transactions into a Pandas DataFrame and score all rows.
+T3: Format the all-transactions report table without mutating source data.
 
 Payment status never affects the risk score; HIGH means manual review,
 not confirmed fraud.
@@ -69,7 +70,26 @@ def score_transactions(df):
     return scored
 
 
+def format_transactions_table(df):
+    """Return a clean, index-free report table for scored transactions."""
+    if df.empty:
+        return "No transactions to display."
+
+    display = df[["ID", "amount", "status", "risk_score", "risk_level"]].copy()
+    display["amount"] = display["amount"].map(lambda value: f"{value:,.0f}")
+    display = display.rename(
+        columns={
+            "ID": "Transaction ID",
+            "amount": "Amount (INR)",
+            "status": "Payment status",
+            "risk_score": "Score / 5",
+            "risk_level": "Risk",
+        }
+    )
+    return display.to_string(index=False)
+
+
 if __name__ == "__main__":
     raw_df = load_transactions(DEFAULT_DATA_PATH)
     scored_df = score_transactions(raw_df)
-    print(scored_df)
+    print(format_transactions_table(scored_df))
