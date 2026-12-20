@@ -1,9 +1,16 @@
 """SmartCart Technologies — E-commerce Transaction Risk Monitoring System.
 
 T1: Single-transaction risk scoring using named business-rule constants.
+T2: Load CSV transactions into a Pandas DataFrame and score all rows.
+
 Payment status never affects the risk score; HIGH means manual review,
 not confirmed fraud.
 """
+
+from pathlib import Path
+import pandas as pd
+
+DEFAULT_DATA_PATH = Path(__file__).resolve().parent / "data" / "transactions.csv"
 
 # Business rule constants (change here if SmartCart updates its policy)
 HIGH_AMOUNT_THRESHOLD = 10000
@@ -40,19 +47,29 @@ def score_transaction(amount, failed_logins, device):
     return risk_score, risk_level
 
 
-if __name__ == "__main__":
-    sample_cases = [
-        ("TX101", 2500, 0, "KNOWN"),
-        ("TX102", 15000, 4, "NEW"),
-        ("TX103", 12000, 0, "NEW"),
-        ("TX104", 800, 3, "KNOWN"),
-        ("TX105", 10000, 3, "KNOWN"),
-        ("TX106", 500, 0, "NEW"),
-        ("TX107", 7500, 1, "KNOWN"),
-        ("TX108", 20000, 3, "KNOWN"),
-        ("BOUNDARY_LOW", 9999, 2, "NEW"),
-    ]
+def load_transactions(file_path):
+    """Load transaction records from a CSV file into a DataFrame."""
+    return pd.read_csv(file_path)
 
-    for tx_id, amount, failed_logins, device in sample_cases:
-        score, level = score_transaction(amount, failed_logins, device)
-        print(f"{tx_id}: amount={amount}, failed_logins={failed_logins}, device={device} -> {score}, {level}")
+
+def score_transactions(df):
+    """Return a copy of df with calculated risk_score and risk_level columns."""
+    scored = df.copy()
+    if scored.empty:
+        scored["risk_score"] = pd.Series(dtype="int64")
+        scored["risk_level"] = pd.Series(dtype="object")
+        return scored
+
+    scored[["risk_score", "risk_level"]] = scored.apply(
+        lambda row: pd.Series(
+            score_transaction(row["amount"], row["failed_logins"], row["device"])
+        ),
+        axis=1,
+    )
+    return scored
+
+
+if __name__ == "__main__":
+    raw_df = load_transactions(DEFAULT_DATA_PATH)
+    scored_df = score_transactions(raw_df)
+    print(scored_df)
