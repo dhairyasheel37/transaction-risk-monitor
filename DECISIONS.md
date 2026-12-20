@@ -14,3 +14,8 @@
 - **Ticket:** T2
 - **Decision:** `load_transactions()` reads CSV into memory without modifying it; `score_transactions()` works on `df.copy()` and calls `score_transaction` row by row.
 - **Why:** Raw payment data stays intact for audits and re-runs if rules change. `apply(axis=1)` keeps a single source of truth for scoring rules (at larger scale, vectorization would replace it for speed).
+
+## ADR-004: Review queue tie-break uses `ID` ascending (per spec)
+- **Ticket:** T4
+- **Decision:** `get_review_queue()` filters `risk_level == "HIGH"` and sorts by `risk_score` descending, then `ID` ascending.
+- **Why:** Matches the challenge specification deterministically for fixed-width IDs (`TX101`–`TX108`). In production, Ops might prefer `amount` descending (largest rupee exposure first) or `SUCCESS` before `FAILED` (stock/chargeback risk before shipment).

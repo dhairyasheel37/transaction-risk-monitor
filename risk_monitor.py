@@ -3,6 +3,7 @@
 T1: Single-transaction risk scoring using named business-rule constants.
 T2: Load CSV transactions into a Pandas DataFrame and score all rows.
 T3: Format the all-transactions report table without mutating source data.
+T4: Build the high-risk review queue (score desc, ID asc tie-break).
 
 Payment status never affects the risk score; HIGH means manual review,
 not confirmed fraud.
@@ -89,7 +90,22 @@ def format_transactions_table(df):
     return display.to_string(index=False)
 
 
+def get_review_queue(scored_df):
+    """Return HIGH-risk rows sorted by risk_score desc, then ID asc."""
+    high_risk = scored_df[scored_df["risk_level"] == "HIGH"].copy()
+    return high_risk.sort_values(
+        by=["risk_score", "ID"],
+        ascending=[False, True],
+    ).reset_index(drop=True)
+
+
 if __name__ == "__main__":
     raw_df = load_transactions(DEFAULT_DATA_PATH)
     scored_df = score_transactions(raw_df)
     print(format_transactions_table(scored_df))
+
+    review_queue = get_review_queue(scored_df)
+    queue_ids = ", ".join(review_queue["ID"].tolist()) or "None"
+    print(f"\nHigh-risk review queue: {queue_ids}")
+    if not review_queue.empty:
+        print(review_queue.to_string(index=False))
