@@ -5,6 +5,7 @@ T2: Load CSV transactions into a Pandas DataFrame and score all rows.
 T3: Format the all-transactions report table without mutating source data.
 T4: Build the high-risk review queue (score desc, ID asc tie-break).
 T5: Compute and format business summary metrics safely.
+T6: Find highest-value transaction and search by transaction ID.
 
 Payment status never affects the risk score; HIGH means manual review,
 not confirmed fraud.
@@ -167,6 +168,42 @@ def format_summary(summary):
     )
 
 
+def get_highest_value_transaction(df):
+    """Return the highest-value row regardless of status (tie: lowest ID)."""
+    if df.empty:
+        return None
+
+    result = df.sort_values(
+        by=["amount", "ID"],
+        ascending=[False, True],
+    ).iloc[0]
+
+    return result
+
+
+def search_transaction_by_id(df, tx_id):
+    """Return the matching transaction row for tx_id, or None if not found."""
+    if df.empty or tx_id is None:
+        return None
+
+    target = str(tx_id).strip().upper()
+    if not target:
+        return None
+
+    matches = df[df["ID"].astype(str).str.strip().str.upper() == target]
+    if matches.empty:
+        return None
+
+    return matches.iloc[0]
+
+
+def format_search_result(tx_id, record):
+    """Format a transaction lookup result with a clear Not found message."""
+    if record is None:
+        return f"Search {tx_id}: Not found"
+    return f"Search {record['ID']}: Score {record['risk_score']}, {record['risk_level']}"
+
+
 if __name__ == "__main__":
     raw_df = load_transactions(DEFAULT_DATA_PATH)
     scored_df = score_transactions(raw_df)
@@ -180,3 +217,13 @@ if __name__ == "__main__":
 
     summary = build_summary(scored_df)
     print("\n" + format_summary(summary))
+
+    highest = get_highest_value_transaction(scored_df)
+    if highest is not None:
+        print(f"Highest-value transaction: {highest['ID']} (INR {highest['amount']:,.0f})")
+    else:
+        print("Highest-value transaction: None")
+
+    for query_id in ("TX103", "TX999"):
+        found = search_transaction_by_id(scored_df, query_id)
+        print(format_search_result(query_id, found))

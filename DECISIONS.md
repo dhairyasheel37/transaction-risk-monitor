@@ -24,3 +24,8 @@
 - **Ticket:** T5
 - **Decision:** `success_rate = (SUCCESS / valid_count) * 100` (sample: `4 / 8 = 50%`), returning `0.0` when `valid_count == 0`.
 - **Why:** Matches the challenge specification. In production, tracking a second metric excluding `PENDING` (`4 / 7 = 57.1%`) helps separate true payment failures from bank delays.
+
+## ADR-006: Normalized ID search and status-agnostic highest-value lookup
+- **Ticket:** T6
+- **Decision:** `search_transaction_by_id()` trims whitespace and compares uppercased IDs; `get_highest_value_transaction()` considers all statuses and breaks ties by lowest `ID`.
+- **Why:** Analysts frequently paste IDs with trailing spaces or lowercase letters; ignoring status ensures large failed attempts (`TX108`, INR 20,000) remain visible.
