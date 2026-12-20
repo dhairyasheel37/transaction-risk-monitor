@@ -4,6 +4,7 @@ T1: Single-transaction risk scoring using named business-rule constants.
 T2: Load CSV transactions into a Pandas DataFrame and score all rows.
 T3: Format the all-transactions report table without mutating source data.
 T4: Build the high-risk review queue (score desc, ID asc tie-break).
+T5: Compute and format business summary metrics safely.
 
 Payment status never affects the risk score; HIGH means manual review,
 not confirmed fraud.
@@ -24,6 +25,9 @@ NEW_DEVICE_POINTS = 1
 
 LOW_MAX_SCORE = 1
 MEDIUM_MAX_SCORE = 3
+
+STATUS_LABELS = ("SUCCESS", "FAILED", "PENDING")
+RISK_LABELS = ("LOW", "MEDIUM", "HIGH")
 
 
 def score_transaction(amount, failed_logins, device):
@@ -99,6 +103,70 @@ def get_review_queue(scored_df):
     ).reset_index(drop=True)
 
 
+def count_valid(df):
+    """Return the number of transaction rows in df."""
+    return len(df)
+
+
+def count_by_label(df, column, labels):
+    """Return counts for each label in labels, defaulting missing ones to 0."""
+    counts = df[column].value_counts()
+    result = {}
+    for label in labels:
+        result[label] = int(counts.get(label, 0))
+    return result
+
+
+def successful_payment_value(df):
+    """Return the total INR amount of SUCCESS transactions."""
+    return df.loc[df["status"] == "SUCCESS", "amount"].sum()
+
+
+def success_rate_percent(success_count, total_count):
+    """Return success rate percentage rounded to 1 decimal, safe on 0 rows."""
+    if total_count == 0:
+        return 0.0
+
+    return round((success_count / total_count) * 100, 1)
+
+
+def build_summary(scored_df):
+    """Assemble business summary metrics from scored transactions."""
+    valid_count = count_valid(scored_df)
+    status_counts = count_by_label(scored_df, "status", STATUS_LABELS)
+    risk_counts = count_by_label(scored_df, "risk_level", RISK_LABELS)
+    success_value = float(successful_payment_value(scored_df))
+    success_rate = success_rate_percent(status_counts["SUCCESS"], valid_count)
+
+    return {
+        "valid_count": valid_count,
+        "status_counts": status_counts,
+        "successful_value": success_value,
+        "success_rate": success_rate,
+        "risk_counts": risk_counts,
+    }
+
+
+def format_summary(summary):
+    """Return a clean human-readable business summary string."""
+    sc = summary["status_counts"]
+    rc = summary["risk_counts"]
+    rate_text = f"{summary['success_rate']:g}"
+    return "\n".join(
+        [
+            (
+                f"Valid transactions: {summary['valid_count']} | "
+                f"Successful: {sc['SUCCESS']} | Failed: {sc['FAILED']} | Pending: {sc['PENDING']}"
+            ),
+            (
+                f"Successful payment value: INR {summary['successful_value']:,.0f} | "
+                f"Success rate: {rate_text}%"
+            ),
+            f"Low: {rc['LOW']} | Medium: {rc['MEDIUM']} | High: {rc['HIGH']}",
+        ]
+    )
+
+
 if __name__ == "__main__":
     raw_df = load_transactions(DEFAULT_DATA_PATH)
     scored_df = score_transactions(raw_df)
@@ -109,3 +177,6 @@ if __name__ == "__main__":
     print(f"\nHigh-risk review queue: {queue_ids}")
     if not review_queue.empty:
         print(review_queue.to_string(index=False))
+
+    summary = build_summary(scored_df)
+    print("\n" + format_summary(summary))

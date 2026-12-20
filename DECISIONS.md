@@ -19,3 +19,8 @@
 - **Ticket:** T4
 - **Decision:** `get_review_queue()` filters `risk_level == "HIGH"` and sorts by `risk_score` descending, then `ID` ascending.
 - **Why:** Matches the challenge specification deterministically for fixed-width IDs (`TX101`–`TX108`). In production, Ops might prefer `amount` descending (largest rupee exposure first) or `SUCCESS` before `FAILED` (stock/chargeback risk before shipment).
+
+## ADR-005: Success rate includes `PENDING` in denominator (per spec)
+- **Ticket:** T5
+- **Decision:** `success_rate = (SUCCESS / valid_count) * 100` (sample: `4 / 8 = 50%`), returning `0.0` when `valid_count == 0`.
+- **Why:** Matches the challenge specification. In production, tracking a second metric excluding `PENDING` (`4 / 7 = 57.1%`) helps separate true payment failures from bank delays.
